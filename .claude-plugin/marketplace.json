@@ -1,0 +1,14 @@
+{
+  "name": "burnguard",
+  "owner": {
+    "name": "cuongbm"
+  },
+  "description": "Blocks runaway multi-agent spawns before they burn through your Claude usage window.",
+  "plugins": [
+    {
+      "name": "burnguard",
+      "source": "./",
+      "description": "Blocks runaway multi-agent spawns before they burn through your Claude usage window, and tracks subagent burn rate across sessions."
+    }
+  ]
+}

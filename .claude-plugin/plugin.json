@@ -1,0 +1,10 @@
+{
+  "name": "burnguard",
+  "description": "Blocks runaway multi-agent spawns before they burn through your Claude usage window, and tracks subagent burn rate across sessions.",
+  "version": "0.1.0",
+  "author": {
+    "name": "cuongbm"
+  },
+  "keywords": ["usage", "rate-limit", "subagents", "cost", "hooks", "productivity"],
+  "license": "MIT"
+}

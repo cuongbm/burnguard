@@ -1,0 +1,17 @@
+{
+  "name": "burnguard",
+  "version": "0.1.0",
+  "description": "Blocks runaway multi-agent spawns before they burn through your Claude usage window, and tracks subagent burn rate across sessions.",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "burnguard": "bin/burnguard"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["claude-code", "claude-code-plugin", "usage-limit", "rate-limit", "subagents"]
+}
