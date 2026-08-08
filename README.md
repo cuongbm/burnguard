@@ -142,13 +142,24 @@ supervisors, not hooks (see CLAUDE.md for why).
 npm test
 ```
 
-35 tests, `node:test`, no dependencies. The gate itself (`guard-agent-spawn.js`)
+40 tests, `node:test`, no dependencies. The gate itself (`guard-agent-spawn.js`)
 has also been verified against a real, live Claude Code session — allow,
 nudge, deny, and the one-time override all confirmed end-to-end, not just
 unit-tested in isolation. `resume`/`watch`'s lockout-message parsing and
-wait/reset logic are unit-tested with a stubbed `claude`; the real probe and
-resume invocation need a manual smoke test against a live `claude` binary
-(see specs/auto-resume.md's "Testing" section).
+wait/reset logic are unit-tested with a stubbed `claude`; the CLI-level
+wiring (arg parsing, PATH resolution, the full detect → wait → resume →
+reset sequence) has a re-runnable smoke test too:
+
+```
+npm run smoke:resume
+```
+
+It shadows `claude` on PATH with a stub that fakes the lockout message, so
+it costs nothing real and needs no live account state — see `demo/smoke-test/`
+and specs/auto-resume.md's "Testing" section. The one thing that still
+needs an actual manual check against a live `claude` binary during a real
+lockout is whether its probe/resume output format still matches what
+`lockout.js` expects (see that spec's "Open questions").
 
 ## License
 

@@ -190,6 +190,27 @@ burnguard watch  [session_id] [--prompt "<text>"] [--allow-dangerous] [--interva
   account state) — cover them with a manual smoke test analogous to the one
   in CLAUDE.md: force a fake lockout message via a stubbed `claude` on PATH,
   confirm `resume` waits the right amount and then re-invokes correctly.
+  This is implemented as a re-runnable harness, not a copy-paste recipe: run
+  `npm run smoke:resume` (`demo/smoke-test/`). It shadows the real `claude`
+  with a stub (`demo/smoke-test/claude` / `claude.cmd`) that reports a
+  lockout on the first probe and clears on the second, then asserts the CLI
+  output and post-resume session state.
+  **Building this harness is what caught a real bug**: `defaultRunClaude`
+  used `spawnSync('claude', args)` with no `shell` option. On Windows that
+  silently fails (`EINVAL`) for any `claude` installed as an npm `.cmd`
+  shim — a real .exe (this dev machine's install) masked it. The failure
+  was swallowed into empty stdout, which `parseLockout` reads as "no
+  lockout" — i.e. `burnguard resume` would silently no-op during a real
+  lockout on exactly the installs most likely to need it. Fixed via
+  `scripts/lib/resolve-bin.js`: resolve the real PATHEXT-qualified path,
+  and if it's `.cmd`/`.bat`, invoke through `cmd.exe /c <path> <args>`
+  (args as a real array, not `shell: true`) so Node's own per-argument
+  Windows quoting applies instead of a second round of cmd.exe shell
+  parsing — avoids reopening command-injection risk via a crafted
+  `resumePrompt` (e.g. from a malicious `.burnguard.json`) while still
+  fixing the EINVAL. `defaultRunClaude` also now throws on a spawn error
+  instead of swallowing it, so a broken `claude` install fails loudly
+  instead of reporting "nothing to resume."
 
 ## Work items
 
@@ -213,3 +234,21 @@ burnguard watch  [session_id] [--prompt "<text>"] [--allow-dangerous] [--interva
   message across CLI versions without side effects — needs to be confirmed
   against a real `claude` binary during implementation (same "verify against
   a live session, not docs" discipline CLAUDE.md already requires for hooks).
+
+  **Partially confirmed, and worse than assumed.** While building the
+  smoke-test harness above, a PATH-shadowing mistake caused a probe to hit
+  the *real* `claude` binary instead of the stub. The prompt `"check"` was
+  not a side-effect-free no-op: the real `claude` interpreted it as a
+  genuine task, read files in the repo, attempted several `Bash` tool calls
+  (`npm test`, etc. — all blocked by normal permission prompting, so nothing
+  destructive happened), and returned a real multi-tool-call result at real
+  API cost (~$0.22 in that one accidental run). The comment in
+  `resume.js` already warned "`claude -p 'check'` is a real prompt -- it
+  consumes usage like any other -p invocation," but this confirms the risk
+  is bigger than token cost alone: an unconstrained natural-language probe
+  prompt can trigger substantive, permission-gated *agentic behavior*, not
+  just a status check. **Still open**: whether a more inert probe (e.g. a
+  prompt engineered to be unambiguously a no-op, or a flag that suppresses
+  tool use for the probe call specifically) would surface the same lockout
+  message more safely. Needs testing against a real lockout before v1 ships
+  this as the default probe.

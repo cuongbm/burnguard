@@ -1,2 +1,3 @@
 bin/burnguard text eol=lf
+demo/smoke-test/claude text eol=lf
 *.sh text eol=lf

@@ -83,6 +83,19 @@ changing hook behavior.
   `guard-agent-spawn.js`'s internal spawn-count gate — one keys off
   Anthropic's real usage-limit response, the other off burnguard's own
   counter; don't conflate them when touching either.
+- `scripts/lib/resolve-bin.js` — Windows-only executable resolution used by
+  `resume.js`. `spawnSync('claude', args)` with no `shell` option silently
+  fails (`EINVAL`, swallowed) if `claude` resolves to an npm `.cmd`/`.bat`
+  shim rather than a real `.exe` — found by actually testing against a
+  `.cmd` stub, not by inspection (this dev machine's own `claude` is a
+  native `.exe`, which hid the bug). Fix is two parts: resolve the real
+  PATHEXT-qualified path by hand (Node/Windows spawn without `shell` doesn't
+  search PATHEXT for bare names), then if it's `.cmd`/`.bat`, invoke via
+  `cmd.exe /c <path> <args>` with args as a real array -- **not**
+  `shell: true`, which would concatenate everything into one string that
+  cmd.exe re-parses for shell metacharacters and reopen command-injection
+  risk through a crafted `resumePrompt`. See specs/auto-resume.md's
+  "Testing" section for the full story.
 
 ## Manual smoke test
 
@@ -97,6 +110,17 @@ claude -p "Use the general-purpose Agent tool to spawn a subagent that says hell
   --session-id "$SID" --plugin-dir /path/to/burnguard --dangerously-skip-permissions
 # expect: the spawn is refused, citing the burnguard block reason
 ```
+
+### Resume smoke test
+
+`resume`/`watch` get a re-runnable version of the same idea instead of a
+copy-paste recipe: `npm run smoke:resume` (`demo/smoke-test/`) shadows the
+real `claude` on PATH with a stub that fakes the lockout message, then
+asserts `burnguard resume`'s output and post-resume session state. See
+specs/auto-resume.md's "Testing" section before touching `resume.js`'s
+`claude` invocation — building this harness caught a real EINVAL bug
+(above) and a real finding about `-p "check"`'s side effects; don't
+reintroduce either by skipping straight to a "looks right" read of the code.
 
 ## Testing
 

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# POSIX shim so this directory can shadow the real `claude` on PATH.
+exec node "$(dirname "$0")/claude-stub.js" "$@"

@@ -1,9 +1,9 @@
 'use strict';
 
-const { spawnSync } = require('child_process');
 const { parseLockout, msUntil } = require('./lib/lockout');
 const { loadConfig } = require('./lib/config');
 const { resetSession, latestSession } = require('./lib/session-ops');
+const { spawnExecutable } = require('./lib/resolve-bin');
 
 // Not a hook -- see CLAUDE.md and specs/auto-resume.md for why this is a
 // long-lived CLI supervisor instead. `runResume` takes injectable
@@ -11,7 +11,13 @@ const { resetSession, latestSession } = require('./lib/session-ops');
 // out to a real `claude` binary or actually waiting.
 
 function defaultRunClaude(args) {
-  const result = spawnSync('claude', args, { encoding: 'utf8' });
+  const result = spawnExecutable('claude', args, { encoding: 'utf8' });
+  if (result.error) {
+    // Never let a spawn failure (e.g. `claude` not on PATH) masquerade as
+    // "no lockout detected" -- that reads as "nothing to do" when the real
+    // problem is burnguard couldn't check at all.
+    throw new Error(`burnguard: couldn't run 'claude' (${result.error.code || result.error.message}). Is it installed and on PATH?`);
+  }
   return { stdout: result.stdout || '', stderr: result.stderr || '', status: result.status };
 }
 
