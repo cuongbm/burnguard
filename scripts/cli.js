@@ -2,6 +2,8 @@
 'use strict';
 
 const { listSessions, loadState, saveState } = require('./lib/state');
+const { latestSession, resetSession } = require('./lib/session-ops');
+const { parseResumeArgs } = require('./lib/cli-args');
 
 function fmtAgo(iso) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -26,21 +28,13 @@ function cmdStatus() {
   }
 }
 
-function latestSession() {
-  const sessions = listSessions();
-  return sessions[0] || null;
-}
-
 function cmdReset(arg) {
   const target = arg && arg !== '--latest' ? arg : latestSession()?.session_id;
   if (!target) {
     console.log('burnguard: no session to reset.');
     return;
   }
-  const state = loadState(target);
-  state.subagentCount = 0;
-  state.history = [];
-  saveState(target, state);
+  resetSession(target);
   console.log(`burnguard: reset spawn count for session ${target}.`);
 }
 
@@ -56,18 +50,48 @@ function cmdAllowOnce(arg) {
   console.log(`burnguard: one-time override granted for session ${target}. Your next matching prompt will bypass the block.`);
 }
 
-function main() {
-  const [cmd, arg] = process.argv.slice(2);
+async function cmdResume(argv) {
+  const { runResume } = require('./resume');
+  const args = parseResumeArgs(argv);
+  await runResume(Object.assign({ log: console.log }, args));
+}
+
+async function cmdWatch(argv) {
+  const { runWatch } = require('./watch');
+  const args = parseResumeArgs(argv);
+  let stopping = false;
+  const stop = (signal) => {
+    console.log(`\nburnguard: watch stopping (${signal})...`);
+    stopping = true;
+  };
+  process.on('SIGINT', () => stop('SIGINT'));
+  process.on('SIGTERM', () => stop('SIGTERM'));
+  await runWatch(Object.assign({ log: console.log, shouldStop: () => stopping }, args));
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
   switch (cmd) {
     case 'status':
       return cmdStatus();
     case 'reset':
-      return cmdReset(arg);
+      return cmdReset(rest[0]);
     case 'allow-once':
-      return cmdAllowOnce(arg);
+      return cmdAllowOnce(rest[0]);
+    case 'resume':
+      return cmdResume(rest);
+    case 'watch':
+      return cmdWatch(rest);
     default:
-      console.log('Usage: burnguard <status|reset|allow-once> [session_id|--latest]');
+      console.log('Usage: burnguard <status|reset|allow-once|resume|watch> [args]');
   }
 }
 
-main();
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`burnguard: ${err.message}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { resetSession, latestSession };

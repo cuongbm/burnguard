@@ -63,9 +63,26 @@ changing hook behavior.
   records history. Cannot block.
 - `scripts/session-start.js` — GC for stale session state files.
 - `scripts/cli.js` / `bin/burnguard` — the only user/agent-facing surface
-  for inspecting or resetting state. `--latest` is a heuristic (most
-  recently active session) since hook input doesn't expose "the current
-  session" to a standalone CLI invocation.
+  for inspecting or resetting state, and the sole CLI entry point (`resume`/
+  `watch` argument parsing and SIGINT/SIGTERM handling live here, not in
+  `resume.js`/`watch.js`, so there's one place that owns argv). `--latest`
+  is a heuristic (most recently active session) since hook input doesn't
+  expose "the current session" to a standalone CLI invocation.
+- `scripts/resume.js` / `scripts/watch.js` — **not hooks.** A different
+  artifact class: long-lived, user-invoked CLI supervisors (`burnguard
+  resume [session_id]` / `burnguard watch [session_id]`) that detect the
+  `claude` CLI's real usage-limit lockout message, wait out the reset, and
+  re-invoke `claude --resume <id>` to continue the session. They exist
+  because the wait can be hours long and the session that would host a hook
+  is already dead by the time the lockout happens — see
+  `specs/auto-resume.md` for the full design and why this cannot be a hook.
+  `scripts/lib/lockout.js` is the pure parser/wait-math (`Claude AI usage
+  limit reached|<unix-timestamp>`); `scripts/lib/session-ops.js` holds
+  `resetSession`/`latestSession`, shared with `cli.js`'s `reset`/`--latest`
+  so the two don't drift. This is causally independent of
+  `guard-agent-spawn.js`'s internal spawn-count gate — one keys off
+  Anthropic's real usage-limit response, the other off burnguard's own
+  counter; don't conflate them when touching either.
 
 ## Manual smoke test
 

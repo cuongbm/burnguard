@@ -10,7 +10,12 @@ const DEFAULTS = {
   nudgeThreshold: 3,
   // Hard-deny the next subagent spawn once the session has already spawned
   // this many.
-  blockThreshold: 5
+  blockThreshold: 5,
+  // Prompt sent via `claude -p` when `burnguard resume`/`watch` revives a
+  // locked-out session.
+  resumePrompt: 'continue',
+  // Poll interval (seconds) `burnguard watch` waits between resume cycles.
+  watchIntervalSeconds: 300
 };
 
 function loadConfig(cwd) {
