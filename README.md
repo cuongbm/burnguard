@@ -4,6 +4,13 @@ A Claude Code plugin that stops multi-agent commands from quietly burning
 through your 5-hour usage window, and keeps a running count of how many
 subagents a session has actually spawned.
 
+![burnguard demo: nudge, block, allow-once, and reset against the real hook scripts](demo/burnguard-demo.gif)
+
+*The gif above pipes fixture events straight into the real
+`guard-agent-spawn.js`/`track-subagent-start.js` scripts — same code path
+Claude Code drives, not a mockup. Regenerate it with
+`vhs demo/burnguard-demo.tape` (see `demo/`).*
+
 ## The problem
 
 Some skills and slash commands fan out into a handful of subagents per
